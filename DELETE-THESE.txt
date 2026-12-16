@@ -1,6 +1,0 @@
-Delete these files from the repo:
-VlcUpdater/MainWindow.Diagnostics.cs
-VlcUpdater/MainWindow.Verified.cs
-VlcUpdater/Services/VerifiedBuild.cs
-VlcUpdater/Services/DiagnosticsReport.cs
-VlcUpdater/Services/GitHubAuth.cs
