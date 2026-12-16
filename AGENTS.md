@@ -1,24 +1,28 @@
 # AGENTS.md — start here
 
-WinUI 3 app (.NET 11, Windows 11 24H2 (build 26100) or newer, x64; ARM64 only when asked for) that keeps VLC's nightly build current.
-Personal tool for 1-2 PCs: keep it small, stable and quiet. Prefer fixing and polishing over adding features nobody asked for.
-This file is short on purpose. Open the file you need (see the map) instead of reading the whole repo.
+WinUI 3 app (.NET 11, Windows App SDK 2.x, Windows 11 24H2 (build 26100) or newer, x64; ARM64 only when asked for) that keeps VLC's nightly build current.
+Personal tool for 1-2 PCs: keep it small, stable and quiet. Fixing and polishing beats adding features nobody asked for.
+Repo and releases: https://github.com/strikrx/VLC-Updater (`AppConfig.Repo`).
+This file is a guide, not a contract. Open the file you need (see the map) instead of reading the whole repo.
 
 ## 1. Ground rules
-Use judgment. These are defaults, and it is fine to break one when the task clearly needs it. Say so in your summary when you do.
-* **Workflows:** leave `.github/workflows/` alone unless the task is about CI or the release process.
-* **Dependencies:** don't upgrade or re-pin packages as a side effect. For a new package, look up the real latest version rather than guessing one.
-* **VLC settings:** don't touch `%APPDATA%\vlc` from code.
-* **Launch links are untrusted input.** Anything can open `vlcupdater:...`. `LaunchIntent` accepts only known actions and a build
+Use judgment. Everything below is a default; break one when the task clearly needs it and mention it in your summary.
+* **Safety first, the rest is flexible.** The few rules that protect users or the release are marked **(keep)**. Everything else is a preference.
+* **(keep) Launch links are untrusted input.** Anything can open `vlcupdater:...`. `LaunchIntent` accepts only known actions and a build
   name like `yyyyMMdd-HHmm`; a link should never do more than the app would do when opened normally.
-* **Undo needs the previous installer.** Keep `AppConfig.CacheKeepChoices` at 2 or more and let `PruneCache` protect the current and previous build.
-* **Installer sync:** names in `Config/AppConfig.cs` marked "keep in sync with installer.iss" must match `installer/installer.iss`.
-* **Version:** the single source is `VERSION`. Bump it only when asked.
-* **CHANGELOG.md:** it holds only the notes of the version in `VERSION`, written for users in short plain English. Update it when you
-  ship something users can notice. If `VERSION` was bumped, overwrite the whole file; otherwise edit the same version's notes.
-  First line `# What's new in X.Y.Z`, then `## New`, `## Improved`, `## Fixed` (skip empty ones), `**bold**` for the feature name.
-  It feeds the in-app "What's new" dialog and the top of the GitHub release.
-* **Removing a feature means removing all of it:** code, strings, config, docs and changelog. Leftover files are what break CI.
+* **(keep) Undo needs the previous installer.** Keep `AppConfig.CacheKeepChoices` at 2 or more and let `PruneCache` protect the current and previous build.
+* **(keep) Installer sync:** names in `Config/AppConfig.cs` marked "keep in sync with installer.iss" (task name, AUMID, uninstall key) must match `installer/installer.iss`.
+  The `AppId` GUID and the AUMID never change, or old installs and notifications break.
+* **(keep) VLC settings:** don't touch `%APPDATA%\vlc` from code.
+* **Dependencies:** versions live in `Directory.Packages.props` (central package management). When you add or touch a package, look up the real
+  latest stable version instead of guessing; leave things that are already unpinned (workflow `@main` actions, pip packages) unpinned.
+  Dependabot handles routine bumps. Upgrading the Windows App SDK is fine when asked or needed; Dependabot groups it with the Windows SDK build tools.
+* **Version:** the single source is `VERSION` (`MAJOR.MINOR.PATCH`, the major number follows the year: 27.x). Bump it when asked or when shipping.
+* **CHANGELOG.md:** holds the notes of the version in `VERSION` only, in short plain English. Update it when users would notice a change.
+  First line `# What's new in X.Y.Z`, then `## New`, `## Improved`, `## Fixed` (skip empty ones). It feeds the in-app "What's new" dialog
+  and the top of the GitHub release, and CI checks the first line.
+* **Workflows:** edit `.github/workflows/` freely when the task touches CI, the release or the build inputs. Otherwise leave them alone.
+* **Removing a feature:** remove all of it (code, strings, config, docs, changelog). Leftovers are what break CI.
 
 ## 2. Where to change things (the map)
 | I want to…                                   | Edit only this                              |
@@ -43,6 +47,9 @@ Use judgment. These are defaults, and it is fine to break one when the task clea
 | Change the "updater is ready" banner          | `Views/UpdateBanner.xaml(.cs)`, `Window/MainWindow.SelfUpdate.cs` |
 | Change the background notification            | `Services/Background/BackgroundRun.cs` (what it says), `Services/Background/Toast.cs` (toast XML) |
 | Change the background schedule / task         | `Services/Background/ScheduledTask.cs`, `AppConfig.Background*` |
+| Change a NuGet version or add a package       | `Directory.Packages.props` (versions) + `VlcUpdater/VlcUpdater.csproj` (references) |
+| Change dependency update rules                | `.github/dependabot.yml`                    |
+| Change shared build settings (C# version, nullable, audit) | `Directory.Build.props`, `.editorconfig` |
 | Redraw the app icon                           | `tools/make_icons.py`, then run it          |
 | Reword the release notes / what's new dialog  | `CHANGELOG.md` (text), `Views/WhatsNewDialog.xaml(.cs)`, `Views/ChangelogRenderer.cs` (Markdown subset) |
 | Change when the what's new dialogs appear     | `Window/MainWindow.WhatsNew.cs`, `Window/MainWindow.SelfUpdate.cs` |
@@ -63,17 +70,17 @@ Use judgment. These are defaults, and it is fine to break one when the task clea
 | Change how many installers are cached         | `AppConfig.CacheKeepChoices`, `Views/SettingsPanel.xaml(.cs)`, `Window/MainWindow.Install.cs` (`PruneCache`) |
 
 ## 3. Structure (guidelines, keep it cheap for the next agent)
-* **Small files.** Aim for under ~150 lines; split when a file passes ~250. (6.1.0 split `Services/Background/BackgroundCheck.cs` into the switch
-  (`BackgroundCheck`), the run (`BackgroundRun`) and the notification (`Toast`) — keep it that way.) One topic per file.
-  If a file grows, split it (partial class for `MainWindow`, new `UserControl` for UI).
-* **Views are dumb.** A view exposes a few public methods/events (`Set…`, `Show…`, `…Clicked`). It never reaches into another view's controls. `MainWindow` is the only place that connects views.
-* **No logic in XAML code-behind beyond wiring.** Network, files, registry, processes live in `Services/`.
-* **Avoid magic values inline.** URLs and numbers → `AppConfig`. Runtime messages → `Strings`. Colors → `Tokens.xaml`. Static labels (button text, tab names, setting titles) stay in the `.xaml` next to the control.
-* **Services have no UI.** They take a `CancellationToken` and `IProgress<T>`; they never show dialogs.
-* **Start each file with a short `///` or `<!-- -->` header** saying what it is and how to extend it. Keep it true when you edit.
-* **Settings:** add a property with a default to `AppState` (old state.json files keep working). Prefer fewer settings; justify each new one.
+* **Small files.** Under ~150 lines is nice; consider splitting past ~250 (partial class for `MainWindow`, new `UserControl` for UI). One topic per file.
+* **Views stay simple.** A view exposes a few public methods/events (`Set…`, `Show…`, `…Clicked`) and doesn't reach into another view's controls. `MainWindow` connects views.
+* **Keep logic out of XAML code-behind.** Network, files, registry and processes belong in `Services/`.
+* **Avoid magic values inline.** URLs and numbers go to `AppConfig`, runtime messages to `Strings`, colors to `Tokens.xaml`. Static labels (button text, tab names, setting titles) stay in the `.xaml` next to the control.
+* **Services have no UI.** They take a `CancellationToken` and `IProgress<T>` and never show dialogs.
+* **File headers** (`///` or `<!-- -->`) are welcome on non-trivial files; keep them true when you edit.
+* **Settings:** add a property with a default to `AppState` so old state.json files keep working. Prefer fewer settings.
 * **Errors:** user-facing failures normally go through `Status.Set(..., Phase.Bad)` via `RunGuardedAsync`.
-* `ImplicitUsings` and `Nullable` are on. Try not to add warnings.
+* **Modern C#:** the project builds with C# 15 (`LangVersion` latest). File-scoped namespaces, collection expressions, primary constructors, `[GeneratedRegex]` and
+  `[LibraryImport]`-style source generators are all welcome in code you are touching anyway. No need for drive-by rewrites.
+* `ImplicitUsings` and `Nullable` are on (in `Directory.Build.props`). Warnings are not errors, but try not to add new ones.
 
 ## 3b. Verify
 * Build: `dotnet build VlcUpdater -c Release -p:Platform=x64` (needs the Windows SDK; Windows only).

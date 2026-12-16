@@ -8,11 +8,21 @@ public sealed record BuildInfo(string Folder, string ExeName, string ExeUrl, str
 
 public enum InstallStage { UsingCache, Downloading, Verifying }
 
-public sealed class UpdateService
+public sealed partial class UpdateService
 {
     // Channel names live in AppConfig.Channels. Candidates are tried in order; the first that lists builds wins.
     private const string Root = AppConfig.NightlyRoot;
     private static IReadOnlyDictionary<VlcArch, string[]> Channels => AppConfig.Channels;
+
+    // Compiled at build time (no start-up cost, trim-safe).
+    [GeneratedRegex(@"-([0-9a-f]{7,40})\.exe$", RegexOptions.IgnoreCase)]
+    private static partial Regex ExeHashRegex();
+
+    [GeneratedRegex(@"href=""(\d{8}-\d{4})/""")]
+    private static partial Regex FolderRegex();
+
+    [GeneratedRegex(@"href=""(vlc-[^""/]+\.exe)""")]
+    private static partial Regex ExeLinkRegex();
 
     private string? _baseUrl;
     private VlcArch _baseArch;
@@ -26,7 +36,7 @@ public sealed class UpdateService
     /// <summary>"…-win64-1a2b3c4d.exe" -> "1a2b3c4d" (the git commit the build was made from).</summary>
     public static string? HashFromExeName(string exeName)
     {
-        var m = Regex.Match(exeName, @"-([0-9a-f]{7,40})\.exe$", RegexOptions.IgnoreCase);
+        var m = ExeHashRegex().Match(exeName);
         return m.Success ? m.Groups[1].Value.ToLowerInvariant() : null;
     }
 
@@ -40,7 +50,7 @@ public sealed class UpdateService
             try
             {
                 var html = await Net.Http.GetStringAsync(url, ct).ConfigureAwait(false);
-                var folders = Regex.Matches(html, @"href=""(\d{8}-\d{4})/""")
+                var folders = FolderRegex().Matches(html)
                     .Select(m => m.Groups[1].Value)
                     .Distinct()
                     .OrderByDescending(f => f, StringComparer.Ordinal)
@@ -70,7 +80,7 @@ public sealed class UpdateService
         catch (HttpRequestException) { return null; }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; } // HTTP timeout
 
-        var exe = Regex.Matches(page, @"href=""(vlc-[^""/]+\.exe)""")
+        var exe = ExeLinkRegex().Matches(page)
             .Select(m => m.Groups[1].Value)
             .FirstOrDefault(n => !n.Contains("debug", StringComparison.OrdinalIgnoreCase));
         if (exe is null) return null;

@@ -1,18 +1,9 @@
-# What's new in 8.2.0
+# What's new in 27.0.0
 
 ## New
-- Light snow from December 15 to January 1 (replaces the Santa hat icon).
-- The window remembers its size, position and last tab.
-- The taskbar button flashes when a long job finishes in the background.
-- Your PC stays awake during downloads and installs.
+- Version numbers now follow the year, so this update is 27.0.
 
 ## Improved
-- Restyled installer: 64-bit, follows Windows light or dark mode, gradient background, no banner.
-- Asks before replacing the app with an older version.
-- Built with Inno Setup 7.2.0 Preview 1.
-- Flatter app icon.
-- Icon-only buttons now have text labels.
-- Tidier project folders.
-
-## Removed
-- Tooltips and keyboard shortcuts.
+- Updated to the latest Windows App SDK (2.7) and .NET 11 for a more modern, faster-starting app.
+- Smaller setup file, and faster, safer parsing of VideoLAN's build pages.
+- The app now looks for its own updates at github.com/strikrx/VLC-Updater.

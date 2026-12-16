@@ -9,7 +9,7 @@
     <RootNamespace>VlcUpdater</RootNamespace>
     <AssemblyName>VlcUpdater</AssemblyName>
     <Product>VLC Updater</Product>
-    <Version Condition="'$(Version)' == ''">8.2.0</Version>
+    <Version Condition="'$(Version)' == ''">27.0.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
@@ -19,8 +19,6 @@
     <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">x64</Platform>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
     <UseWinUI>true</UseWinUI>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
 
     <!-- Unpackaged + self-contained: no MSIX, no runtime installs -->
     <EnableMsixTooling>true</EnableMsixTooling>
@@ -31,11 +29,14 @@
     <!-- Faster start-up: precompile the app for the CPU it ships for (publish only; a normal build is unchanged).
          If a publish ever fails inside "crossgen", delete this one line and everything else keeps working. -->
     <PublishReadyToRun Condition="'$(Configuration)' == 'Release'">true</PublishReadyToRun>
+    <!-- Ship only English satellite resources from NuGet dependencies (smaller setup). -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.6.250602001" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
+    <!-- Versions live in ../Directory.Packages.props (central package management). -->
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
   </ItemGroup>
 
   <ItemGroup>

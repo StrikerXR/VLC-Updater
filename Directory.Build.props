@@ -1,0 +1,24 @@
+<Project>
+
+  <!-- Applies to every project under this folder. Per-project settings stay in the .csproj. -->
+  <PropertyGroup>
+    <!-- C# 15 is the default for net11.0; "latest" keeps it moving with the SDK. -->
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+    <!-- Warnings are never errors: a new SDK should not break the build over style. -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+
+    <!-- Scan packages for known vulnerabilities on every restore (direct and transitive). -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+
+    <!-- One quiet build: no logo, no telemetry. -->
+    <NoLogo>true</NoLogo>
+  </PropertyGroup>
+
+</Project>

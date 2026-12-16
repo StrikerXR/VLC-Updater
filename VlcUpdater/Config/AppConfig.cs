@@ -11,7 +11,7 @@ public static class AppConfig
 {
     // ---- identity ----
     public const string AppName = "VLC Updater";
-    public const string Repo = "StrikerXR/VLC-Updater";
+    public const string Repo = "strikrx/VLC-Updater";
     public const string RepoUrl = "https://github.com/" + Repo;
 
     // ---- window (in DIPs; shrunk automatically on small screens) ----

@@ -2,14 +2,14 @@
 ; Single source for the version: the VERSION file (MAJOR.MINOR.PATCH). MyArch is x64 or arm64.
 ; Requires Windows 11 24H2 (build 26100) or newer. 64-bit is the normal build; ARM64 only when asked for.
 #ifndef MyAppVersion
-  #define MyAppVersion "8.2.0"
+  #define MyAppVersion "27.0.0"
 #endif
 #ifndef MyArch
   #define MyArch "x64"
 #endif
 #define MyAppName "VLC Updater"
 #define MyAppExe "VlcUpdater.exe"
-#define MyAppUrl "https://github.com/StrikerXR/VLC-Updater"
+#define MyAppUrl "https://github.com/strikrx/VLC-Updater"
 
 [Setup]
 ; Keep this GUID forever: it's how a newer installer recognises (and updates) an older install.

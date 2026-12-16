@@ -1,0 +1,15 @@
+<Project>
+
+  <!-- Central package management: every NuGet version lives here, once.
+       Dependabot reads and updates this file (see .github/dependabot.yml).
+       Versions checked December 15, 2026. Latest stable only: no -preview or -experimental. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+    <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+  </ItemGroup>
+
+</Project>
