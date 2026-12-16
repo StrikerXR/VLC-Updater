@@ -1,0 +1,76 @@
+<Window
+    x:Class="VlcUpdater.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:v="using:VlcUpdater.Views">
+
+    <!--
+      THE SHELL. Layout only: every block below is its own file in Views/.
+      Top to bottom: title bar (drag region) → update banner (only when needed) → status card → tiles →
+      tabs → the selected panel → action bar. Window title and size come from AppConfig (MainWindow.Chrome.cs).
+    -->
+    <Grid x:Name="Root" Background="{StaticResource VnuWindowBackgroundBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="50" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Custom title area (drag region). Native min/close buttons overlay on the right. -->
+        <Grid x:Name="TitleBarArea" Padding="16,0,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <Image x:Name="LogoImage" Width="20" Height="20" VerticalAlignment="Center" />
+                <TextBlock Text="VLC Updater" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBlock x:Name="VersionText" Style="{StaticResource VnuLabel}" VerticalAlignment="Center" />
+                <Border x:Name="AdminBadge" Background="{StaticResource VnuBrandTintBrush}" CornerRadius="6" Padding="6,1"
+                        VerticalAlignment="Center" Visibility="Collapsed">
+                    <TextBlock Text="Admin" Style="{StaticResource VnuLabel}" />
+                </Border>
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1" Padding="24,4,24,18" RowSpacing="12">
+            <!-- The only motion in the app: the blocks glide in one after another when the window opens. -->
+            <Grid.ChildrenTransitions>
+                <TransitionCollection>
+                    <EntranceThemeTransition IsStaggeringEnabled="True" FromVerticalOffset="18" />
+                </TransitionCollection>
+            </Grid.ChildrenTransitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" /> <!-- banner + status -->
+                <RowDefinition Height="Auto" /> <!-- tiles -->
+                <RowDefinition Height="Auto" /> <!-- tab strip -->
+                <RowDefinition Height="*" />    <!-- the selected tab -->
+                <RowDefinition Height="Auto" /> <!-- actions -->
+            </Grid.RowDefinitions>
+
+            <StackPanel Spacing="12">
+                <!-- Shown when a newer updater exists (or its update failed); see Views/UpdateBanner.xaml -->
+                <v:UpdateBanner x:Name="Banner" />
+                <v:StatusCard x:Name="Status" />
+            </StackPanel>
+
+            <v:BuildTiles x:Name="Tiles" Grid.Row="1" />
+
+            <SelectorBar x:Name="Tabs" Grid.Row="2" SelectionChanged="Tabs_SelectionChanged">
+                <SelectorBarItem Text="Changes" IsSelected="True">
+                    <SelectorBarItem.Icon><FontIcon Glyph="&#xE81C;" /></SelectorBarItem.Icon>
+                </SelectorBarItem>
+                <SelectorBarItem Text="Settings">
+                    <SelectorBarItem.Icon><FontIcon Glyph="&#xE713;" /></SelectorBarItem.Icon>
+                </SelectorBarItem>
+                <SelectorBarItem Text="Builds">
+                    <SelectorBarItem.Icon><FontIcon Glyph="&#xE8F1;" /></SelectorBarItem.Icon>
+                </SelectorBarItem>
+            </SelectorBar>
+
+            <!-- One panel visible at a time (see Tabs_SelectionChanged). Add a tab = SelectorBarItem + panel + one case. -->
+            <Grid Grid.Row="3">
+                <v:ChangesPanel x:Name="Changes" />
+                <v:SettingsPanel x:Name="Settings" Visibility="Collapsed" />
+                <v:BuildsPanel x:Name="Builds" Visibility="Collapsed" />
+            </Grid>
+
+            <v:ActionBar x:Name="Actions" Grid.Row="4" />
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,18 @@
+<UserControl
+    x:Class="VlcUpdater.Views.BuildTiles"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:v="using:VlcUpdater.Views">
+
+    <!-- Three tiles: what you have, what's out, how far behind you are. Add a tile = add a column + a Tile. -->
+    <Grid ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1.05*" />
+            <ColumnDefinition Width="1.05*" />
+            <ColumnDefinition Width="0.9*" />
+        </Grid.ColumnDefinitions>
+        <v:Tile x:Name="Installed" Label="INSTALLED" Glyph="&#xE73E;" />
+        <v:Tile x:Name="Latest" Grid.Column="1" Label="LATEST NIGHTLY" Glyph="&#xE896;" />
+        <v:Tile x:Name="Behind" Grid.Column="2" Label="BEHIND" Glyph="&#xE81C;" />
+    </Grid>
+</UserControl>

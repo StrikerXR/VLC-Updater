@@ -1,0 +1,22 @@
+<UserControl
+    x:Class="VlcUpdater.Views.AdminCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:v="using:VlcUpdater.Views">
+
+    <!-- Settings section for administrator-only extras. Not elevated: just a one-line hint. -->
+    <StackPanel Spacing="14">
+        <TextBlock Text="Administrator" Style="{StaticResource VnuSectionTitle}" />
+        <TextBlock x:Name="HintText" Style="{StaticResource VnuLabel}" TextWrapping="Wrap"
+                   Text="Right-click VLC Updater and choose Run as administrator to unlock repair tools." />
+        <Border x:Name="Card" Style="{StaticResource VnuCard}" Visibility="Collapsed">
+            <StackPanel Spacing="12">
+                <v:ToggleRow x:Name="ShortcutRow" Glyph="&#xE74D;" Title="Remove VLC's desktop shortcut after updates" />
+                <Rectangle Style="{StaticResource VnuDivider}" />
+                <Button x:Name="CacheButton" Content="Rebuild VLC plugin cache" Click="CacheButton_Click" />
+                <TextBlock Style="{StaticResource VnuLabel}" TextWrapping="Wrap"
+                           Text="Try this if VLC starts slowly or something is missing after an update." />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

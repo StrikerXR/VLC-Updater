@@ -1,0 +1,127 @@
+<UserControl
+    x:Class="VlcUpdater.Views.SettingsPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:v="using:VlcUpdater.Views">
+
+    <!--
+      Settings tab: grouped cards under short section headings. One ToggleRow per boolean in AppState, one picker per
+      choice list; wiring and saving live in SettingsPanel.xaml.cs. Background-check work is done by MainWindow
+      (this view only raises BackgroundChanged / BackgroundIntervalChanged / BackgroundCheckNowRequested).
+    -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="14" Padding="0,2,0,10">
+
+            <TextBlock Text="VLC" Style="{StaticResource VnuSectionTitle}" />
+            <Border Style="{StaticResource VnuCard}">
+                <StackPanel Spacing="12">
+                    <v:ToggleRow x:Name="AutoRow" Glyph="&#xE895;" Title="Update VLC automatically"
+                                 Hint="Installs a new nightly as soon as this app opens." />
+                    <Rectangle Style="{StaticResource VnuDivider}" />
+                    <v:ToggleRow x:Name="LaunchRow" Glyph="&#xE768;" Title="Open VLC after updating" />
+                    <Rectangle Style="{StaticResource VnuDivider}" />
+                    <v:ToggleRow x:Name="WaitRow" Glyph="&#xE916;" Title="Wait for VLC instead of closing it"
+                                 Hint="If VLC is open during an update, the updater waits until you close it. Off: it asks first." />
+                </StackPanel>
+            </Border>
+
+            <!-- Holds automatic installs for a while. "Update now" always installs. -->
+            <Border Style="{StaticResource VnuCard}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Pause automatic installs" Style="{StaticResource VnuLabel}" />
+                    <ComboBox x:Name="PausePicker" HorizontalAlignment="Stretch"
+                              SelectionChanged="PausePicker_SelectionChanged" />
+                    <TextBlock x:Name="PauseHintText" Style="{StaticResource VnuLabel}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource VnuCard}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Look for new nightlies while this window is open" Style="{StaticResource VnuLabel}" />
+                    <ComboBox x:Name="IntervalPicker" HorizontalAlignment="Stretch"
+                              SelectionChanged="IntervalPicker_SelectionChanged" />
+                </StackPanel>
+            </Border>
+
+            <!-- How many verified installers stay on disk. Feeds offline rollback and "Undo last update". -->
+            <Border Style="{StaticResource VnuCard}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Installers kept for offline rollback and undo" Style="{StaticResource VnuLabel}" />
+                    <ComboBox x:Name="CachePicker" HorizontalAlignment="Stretch"
+                              SelectionChanged="CachePicker_SelectionChanged" />
+                    <TextBlock Text="More means more rollbacks without a download, and more disk space. Older ones are removed after each update."
+                               Style="{StaticResource VnuLabel}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- Only shown on ARM64 PCs, where there are two VLC builds to choose from. -->
+            <Border x:Name="ArchCard" Style="{StaticResource VnuCard}" Visibility="Collapsed">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="VLC build" Style="{StaticResource VnuLabel}" />
+                    <ComboBox x:Name="ArchPicker" HorizontalAlignment="Stretch"
+                              SelectionChanged="ArchPicker_SelectionChanged" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="This updater" Style="{StaticResource VnuSectionTitle}" />
+            <Border Style="{StaticResource VnuCard}">
+                <StackPanel Spacing="12">
+                    <v:ToggleRow x:Name="SelfRow" Glyph="&#xE777;" Title="Keep this updater up to date" />
+                    <Rectangle Style="{StaticResource VnuDivider}" />
+                    <v:ToggleRow x:Name="WhatsNewRow" Glyph="&#xE789;" Title="Show what's new when it updates"
+                                 Hint="A full dialog with the release notes. Off: updates install quietly." />
+                    <Rectangle Style="{StaticResource VnuDivider}" />
+                    <v:ToggleRow x:Name="PreRow" Glyph="&#xE7C1;" Title="Include pre-releases"
+                                 Hint="Updater only. Gets whichever version is newest, even if it is a pre-release." />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="Background" Style="{StaticResource VnuSectionTitle}" />
+            <Border Style="{StaticResource VnuCard}">
+                <StackPanel Spacing="10">
+                    <v:ToggleRow x:Name="BgRow" Glyph="&#xEA8F;" Title="Check for new nightlies in the background" />
+                    <TextBlock x:Name="BgStatusText" Style="{StaticResource VnuLabel}" TextWrapping="Wrap" />
+
+                    <StackPanel x:Name="BgOptions" Spacing="8">
+                        <Rectangle Style="{StaticResource VnuDivider}" />
+                        <TextBlock Text="How often" Style="{StaticResource VnuLabel}" />
+                        <ComboBox x:Name="BgIntervalPicker" HorizontalAlignment="Stretch"
+                                  SelectionChanged="BgIntervalPicker_SelectionChanged" />
+                        <HyperlinkButton x:Name="BgNowLink" Content="Run a check now" Click="BgNowLink_Click"
+                                         HorizontalAlignment="Left" Padding="0,2" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="Appearance" Style="{StaticResource VnuSectionTitle}" />
+            <Border Style="{StaticResource VnuCard}">
+                <StackPanel Spacing="12">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Accent color" Style="{StaticResource VnuLabel}" />
+                        <!-- Swatches are built in code from ThemeService.Options -->
+                        <StackPanel x:Name="AccentRow" Orientation="Horizontal" Spacing="6" />
+                    </StackPanel>
+                    <Rectangle Style="{StaticResource VnuDivider}" />
+                    <v:ToggleRow x:Name="HighlightRow" Glyph="&#xE7E6;" Title="Highlight changed digits"
+                                 Hint="Red and green on build numbers before an update, and once after it." />
+                    <Rectangle Style="{StaticResource VnuDivider}" />
+                    <v:ToggleRow x:Name="TopRow" Glyph="&#xE840;" Title="Keep this window on top"
+                                 Hint="Handy while you watch the download. Off: it behaves like any other window." />
+                </StackPanel>
+            </Border>
+
+            <v:AdminCard x:Name="Admin" />
+
+            <StackPanel Spacing="2">
+                <TextBlock x:Name="ModeText" Style="{StaticResource VnuLabel}" TextWrapping="Wrap" Margin="4,0,0,0" />
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <HyperlinkButton x:Name="WhatsNewLink" Content="What's new in this version" Click="WhatsNewLink_Click" />
+                    <HyperlinkButton x:Name="RepoLink" Content="GitHub" />
+                    <HyperlinkButton x:Name="ReleasesLink" Content="Releases" />
+                </StackPanel>
+                <HyperlinkButton x:Name="ResetLink" Content="Reset settings" Click="ResetLink_Click"
+                                 HorizontalAlignment="Left" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

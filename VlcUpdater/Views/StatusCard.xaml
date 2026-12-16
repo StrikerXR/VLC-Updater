@@ -1,0 +1,53 @@
+<UserControl
+    x:Class="VlcUpdater.Views.StatusCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+      The big "what is happening" card: icon, headline, detail line, progress bar + percent, Cancel.
+      Three layers: the card surface, a soft diagonal wash in the phase color (set in code), then the content.
+      MainWindow only calls the methods in StatusCard.xaml.cs; it never touches these controls.
+    -->
+    <Grid>
+        <Border Style="{StaticResource VnuHero}" />
+        <Border x:Name="Wash" CornerRadius="{StaticResource VnuHeroRadius}" IsHitTestVisible="False" />
+
+        <Grid Padding="22,20" ColumnSpacing="18" RowSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Border x:Name="IconBadge" Width="52" Height="52" CornerRadius="26" VerticalAlignment="Top"
+                    BorderThickness="1" Background="{StaticResource VnuPhaseWorkingTintBrush}"
+                    BorderBrush="{StaticResource VnuPhaseWorkingTintBrush}">
+                <FontIcon x:Name="StatusIcon" Glyph="&#xE895;" FontSize="24"
+                          Foreground="{StaticResource VnuPhaseWorkingBrush}" />
+            </Border>
+
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                <TextBlock x:Name="TitleText" Style="{StaticResource VnuHeadline}" Text="Starting…" />
+                <TextBlock x:Name="DetailText" TextWrapping="Wrap" Visibility="Collapsed"
+                           Opacity="{StaticResource VnuMutedOpacity}" />
+            </StackPanel>
+
+            <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ProgressBar x:Name="Bar" VerticalAlignment="Center" Minimum="0" Maximum="100" Height="4"
+                             CornerRadius="2" Foreground="{StaticResource VnuBrandBrush}" IsIndeterminate="True" />
+                <TextBlock x:Name="PercentText" Grid.Column="1" VerticalAlignment="Center" MinWidth="36"
+                           TextAlignment="Right" Style="{StaticResource VnuLabel}" Visibility="Collapsed" />
+                <Button x:Name="CancelButton" Grid.Column="2" Content="Cancel" Visibility="Collapsed"
+                        Click="CancelButton_Click" />
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>
