@@ -43,7 +43,7 @@ env:
 
 jobs:
   # ---------------------------------------------------------------------------------------------
-  # One version for everything: the full MAJOR.MINOR.PATCH from the VERSION file (e.g. 27.0.0).
+  # One version for everything: the MAJOR.MINOR[.PATCH] from the VERSION file (e.g. 27.1; PATCH only when not 0).
   # The major number follows the year (27.x). Bump VERSION to release; an older install sees it as newer and updates itself.
   # ---------------------------------------------------------------------------------------------
   version:
@@ -71,8 +71,8 @@ jobs:
           set -euo pipefail
 
           ver=$(tr -d '[:space:]' < VERSION)
-          if ! [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error file=VERSION::VERSION must look like 27.0.0 (got '$ver')"; exit 1
+          if ! [[ "$ver" =~ ^[0-9]+\.[0-9]+(\.[1-9][0-9]*)?$ ]]; then
+            echo "::error file=VERSION::VERSION must look like 27.1 or 27.1.1 (got '$ver')"; exit 1
           fi
 
           # Turn the form's answer into flags. Anything unexpected is an error, never a release.
@@ -90,7 +90,8 @@ jobs:
           # No release yet is fine: gh exits non-zero with an empty stdout, and anything that isn't a plain version is ignored.
           latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)
           latest=${latest#v}
-          [[ "$latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || latest=""
+          [[ "$latest" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || latest=""
+          [[ "$latest" =~ ^[0-9]+\.[0-9]+\.0$ ]] && latest=${latest%.0} # an old v27.1.0 is the same as 27.1
           status=new
           if [[ -n "$latest" ]]; then
             if [[ "$ver" == "$latest" ]]; then
