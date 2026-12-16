@@ -1,17 +1,51 @@
+# Dependabot keeps the build inputs current. Everything here is "latest stable":
+# Dependabot ignores -preview / -experimental versions unless the project already uses one.
+#
+# What it covers:
+#   * NuGet     -> Directory.Packages.props (Windows App SDK + Windows SDK Build Tools, all versions in one file)
+#   * Actions   -> workflow `uses:` lines (refs like @main are left alone; versioned refs get bumped)
+#   * Security  -> security fixes arrive immediately and ignore the schedule and cooldown
+#
+# Not covered by Dependabot (no ecosystem for them): the Inno Setup version in
+# .github/workflows/build.yml (INNO_VERSION / INNO_TAG) and the .NET SDK (setup-dotnet takes "11.x").
 version: 2
+
 updates:
+  - package-ecosystem: nuget
+    directory: /VlcUpdater
+    schedule:
+      interval: weekly
+      day: monday
+    # Wait a few days after a release before proposing it, so a bad release can be pulled first.
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps"
+    groups:
+      # Windows App SDK (any bump, including major and minor) and the Windows SDK build tools
+      # move together, because their versions are built against each other.
+      windows-app-sdk:
+        patterns:
+          - "Microsoft.WindowsAppSDK*"
+          - "Microsoft.Windows.SDK.BuildTools"
+      # Everything else in one tidy PR.
+      nuget-other:
+        patterns: ["*"]
+        exclude-patterns:
+          - "Microsoft.WindowsAppSDK*"
+          - "Microsoft.Windows.SDK.BuildTools"
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci"
     groups:
       actions:
         patterns: ["*"]
-  - package-ecosystem: nuget
-    directory: /VlcNightlyUpdater
-    schedule:
-      interval: weekly
-    ignore:
-      # Windows App SDK upgrades can change the minimum Windows version; bump these by hand.
-      - dependency-name: "Microsoft.WindowsAppSDK"
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
