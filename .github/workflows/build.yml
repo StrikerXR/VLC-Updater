@@ -43,8 +43,8 @@ env:
 
 jobs:
   # ---------------------------------------------------------------------------------------------
-  # One version for everything: the full MAJOR.MINOR.PATCH from the VERSION file (e.g. 3.0.0).
-  # Bump VERSION to release a new version; an installed 2.x sees 3.0.0 as newer and updates itself.
+  # One version for everything: the full MAJOR.MINOR.PATCH from the VERSION file (e.g. 27.0.0).
+  # The major number follows the year (27.x). Bump VERSION to release; an older install sees it as newer and updates itself.
   # ---------------------------------------------------------------------------------------------
   version:
     name: Resolve version
@@ -72,7 +72,7 @@ jobs:
 
           ver=$(tr -d '[:space:]' < VERSION)
           if ! [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error file=VERSION::VERSION must look like 3.0.0 (got '$ver')"; exit 1
+            echo "::error file=VERSION::VERSION must look like 27.0.0 (got '$ver')"; exit 1
           fi
 
           # Turn the form's answer into flags. Anything unexpected is an error, never a release.
@@ -179,7 +179,7 @@ jobs:
         uses: actions/cache@main
         with:
           path: ~\.nuget\packages
-          key: nuget-${{ runner.os }}-${{ matrix.arch }}-${{ hashFiles('**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ matrix.arch }}-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props', '**/Directory.Build.props') }}
           restore-keys: nuget-${{ runner.os }}-${{ matrix.arch }}-
 
       # The icons are drawn by tools/make_icons.py, so every build ships the current design.
@@ -216,8 +216,9 @@ jobs:
             if (-not (Test-Path "publish\$f")) { throw "publish\$f is missing" }
           }
 
-      # Use whatever Inno Setup the runner already has. No version pinning.
-      # Always the same official Inno Setup, straight from its GitHub release. To move up, change INNO_VERSION and INNO_TAG.
+      # Always the same official Inno Setup, straight from its GitHub release (signature-checked below).
+      # 7.2.0-preview-1 (Nov 23, 2026) is the newest build and the first with the light/dark wizard the installer needs.
+      # Stable 7.1.1 is too old for installer.iss. To move up, change INNO_VERSION and INNO_TAG.
       - name: Download Inno Setup
         shell: pwsh
         env:
