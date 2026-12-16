@@ -76,6 +76,7 @@ public sealed partial class MainWindow
 
         if (AppWindow.Presenter is OverlappedPresenter p) p.IsMaximizable = false; // resizable, but no maximize
 
+        var assets = Path.Combine(AppContext.BaseDirectory, "Assets");
         var icon = Path.Combine(assets, "app.ico");
         try { AppWindow.SetIcon(icon); } catch { }
 
