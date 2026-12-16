@@ -23,6 +23,13 @@ public sealed partial class MainWindow
         Settings.RefreshPause();
     }
 
+    /// <summary>The commit hash of an older build, if the server can say. Only used for the change list.</summary>
+    private async Task<string?> TryHashAsync(string folder)
+    {
+        try { return (await _updates.ResolveAsync(folder, Ct))?.Hash; }
+        catch (HttpRequestException) { return null; }
+    }
+
     private async Task CheckFlowAsync()
     {
         ClearExpiredPause();
@@ -38,16 +45,20 @@ public sealed partial class MainWindow
 
         Status.Set(Strings.Checking, Strings.CheckingDetail, Phase.Working);
 
-        // 1) This updater first. If it replaced itself, this process is exiting.
-        if (await SelfUpdateCheckAsync()) return;
-
-        // 2) Then VLC.
         var (vlc, target) = ResolveTarget();
         _target = target;
         _updates.Arch = target;
 
+        // Both servers are asked at once. This updater is still acted on first.
+        var listing = _updates.ListFoldersAsync(Ct);
+        _ = listing.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted); // awaited below
+
+        // 1) This updater. If it replaced itself, this process is exiting.
+        if (await SelfUpdateCheckAsync()) return;
+
+        // 2) Then VLC.
         Status.Set(Strings.CheckingVlc, Strings.ChannelDetail(target), Phase.Working);
-        var folders = await _updates.ListFoldersAsync(Ct);
+        var folders = await listing;
         var latest = await _updates.GetLatestAsync(folders, Ct);
         _latest = latest;
 
@@ -69,7 +80,7 @@ public sealed partial class MainWindow
             }
 
             _state.InstalledBuild = have;
-            _state.InstalledHash = have == latest.Folder ? latest.Hash : (await _updates.ResolveAsync(have, Ct))?.Hash;
+            _state.InstalledHash = have == latest.Folder ? latest.Hash : await TryHashAsync(have);
             _state.InstalledArch = target.Key();
             StateStore.Save(_state);
             Tiles.SetInstalled(have, target);

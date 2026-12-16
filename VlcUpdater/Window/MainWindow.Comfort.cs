@@ -70,6 +70,8 @@ public sealed partial class MainWindow
         if (await ShowDialogAsync(ask) != ContentDialogResult.Primary) return;
 
         var d = new AppState();
+        _state.YtDlpAutoUpdate = d.YtDlpAutoUpdate;
+        _state.WingetCheck = d.WingetCheck;
         _state.AutoUpdate = d.AutoUpdate;
         _state.LaunchAfterUpdate = d.LaunchAfterUpdate;
         _state.WaitForVlc = d.WaitForVlc;
@@ -87,6 +89,7 @@ public sealed partial class MainWindow
         StateStore.Save(_state);
 
         Settings.Load(_state);
+        ToolsTab.Load(_state);
         RefreshHighlight();
         ApplyAccent();
         ApplyAlwaysOnTop();

@@ -1,0 +1,23 @@
+<UserControl x:Class="VlcUpdater.Views.ToolsPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:v="using:VlcUpdater.Views">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="14">
+            <Border Style="{StaticResource VnuCard}" Padding="16,14">
+                <StackPanel Spacing="8">
+                    <v:ToggleRow x:Name="YtDlpRow" Title="yt-dlp: update on start" />
+                    <ComboBox x:Name="ChannelPicker" Header="Channel" MinWidth="320" SelectionChanged="Channel_Changed" />
+                    <HyperlinkButton x:Name="YtDlpNow" Content="Update yt-dlp now" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource VnuCard}" Padding="16,14">
+                <StackPanel Spacing="8">
+                    <v:ToggleRow x:Name="WingetRow" Title="winget: ask about upgrades on start" />
+                    <HyperlinkButton x:Name="WingetNow" Content="Check winget now" />
+                    <HyperlinkButton x:Name="Unhide" Content="Show hidden apps again" />
+                </StackPanel>
+            </Border>
+            <HyperlinkButton x:Name="SetupLink" Content="Run setup again" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

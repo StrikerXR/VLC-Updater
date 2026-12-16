@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
@@ -40,25 +42,25 @@ public sealed partial class UpdateService
         return m.Success ? m.Groups[1].Value.ToLowerInvariant() : null;
     }
 
+    /// <summary>Build folders never change once their installer is listed, so each is only looked up once.</summary>
+    private static readonly ConcurrentDictionary<string, BuildInfo> Resolved = new();
+
     /// <summary>All dated build folders, newest first (e.g. 20261021-0426).</summary>
     public async Task<List<string>> ListFoldersAsync(CancellationToken ct)
     {
+        var arch = Arch;
         Exception? last = null;
-        foreach (var channel in Channels[Arch])
+        foreach (var channel in Channels[arch])
         {
             var url = $"{Root}{channel}/";
             try
             {
-                var html = await Net.Http.GetStringAsync(url, ct).ConfigureAwait(false);
-                var folders = FolderRegex().Matches(html)
-                    .Select(m => m.Groups[1].Value)
-                    .Distinct()
-                    .OrderByDescending(f => f, StringComparer.Ordinal)
-                    .ToList();
+                var html = await Net.GetTextAsync(url, ct).ConfigureAwait(false);
+                var folders = FolderRegex().Matches(html).Select(m => m.Groups[1].Value).Distinct().ToList();
                 if (folders.Count == 0) continue;
+                folders.Sort((x, y) => string.CompareOrdinal(y, x));
 
-                _baseUrl = url;
-                _baseArch = Arch;
+                (_baseUrl, _baseArch) = (url, arch);
                 return folders;
             }
             catch (HttpRequestException ex) when (ex.StatusCode is not null)
@@ -68,24 +70,30 @@ public sealed partial class UpdateService
             // no status code = network problem, which would hit every channel too: let it surface as-is
         }
         throw new InvalidOperationException(
-            $"Couldn't find a {Arch.Label()} nightly channel on artifacts.videolan.org.", last);
+            $"Couldn't find a {arch.Label()} nightly channel on artifacts.videolan.org.", last);
     }
 
-    /// <summary>Finds the .exe installer inside one build folder, or null if it isn't there (yet).</summary>
+    /// <summary>
+    /// The .exe installer inside one build folder, or null if it isn't there (yet). Network and server errors
+    /// throw, so a hiccup is never mistaken for "no build" and answered with an older one.
+    /// </summary>
     public async Task<BuildInfo?> ResolveAsync(string folder, CancellationToken ct)
     {
+        var arch = Arch;
         var folderUrl = $"{BaseUrl}{folder}/";
+        if (Resolved.TryGetValue(folderUrl, out var known)) return known;
+
         string page;
-        try { page = await Net.Http.GetStringAsync(folderUrl, ct).ConfigureAwait(false); }
-        catch (HttpRequestException) { return null; }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; } // HTTP timeout
+        try { page = await Net.GetTextAsync(folderUrl, ct).ConfigureAwait(false); }
+        catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden) { return null; }
 
         var exe = ExeLinkRegex().Matches(page)
             .Select(m => m.Groups[1].Value)
             .FirstOrDefault(n => !n.Contains("debug", StringComparison.OrdinalIgnoreCase));
         if (exe is null) return null;
 
-        return new BuildInfo(folder, exe, folderUrl + exe, folderUrl + "SHA512SUM", HashFromExeName(exe), Arch);
+        return Resolved[folderUrl] =
+            new BuildInfo(folder, exe, folderUrl + exe, folderUrl + "SHA512SUM", HashFromExeName(exe), arch);
     }
 
     /// <summary>Newest build that actually has an .exe (the very newest may still be uploading).</summary>
@@ -93,15 +101,15 @@ public sealed partial class UpdateService
     {
         foreach (var folder in folders.Take(AppConfig.LatestProbe))
         {
-            var b = await ResolveAsync(folder, ct).ConfigureAwait(false);
-            if (b is not null) return b;
+            if (await ResolveAsync(folder, ct).ConfigureAwait(false) is { } build) return build;
         }
         throw new InvalidOperationException($"Couldn't find a {Arch.Label()} nightly build with an .exe installer.");
     }
 
     /// <summary>
     /// Returns a verified installer on disk: from the cache if it's still intact, otherwise downloaded (resuming
-    /// any partial file) and checked against VideoLAN's SHA512SUM. A corrupt download is retried once from scratch.
+    /// any partial file) and checked against VideoLAN's SHA512SUM. The hash is worked out while downloading,
+    /// and the checksum list is fetched at the same time. A corrupt download is retried once from scratch.
     /// </summary>
     public async Task<string> EnsureInstallerAsync(
         BuildInfo build, IProgress<DownloadProgress> progress, IProgress<InstallStage> stage, CancellationToken ct)
@@ -111,8 +119,7 @@ public sealed partial class UpdateService
         if (File.Exists(path))
         {
             stage.Report(InstallStage.UsingCache);
-            if (await InstallerCache.IsValidAsync(path, ct).ConfigureAwait(false) &&
-                await PassesElevatedCheckAsync(path, build, ct).ConfigureAwait(false))
+            if (await IsCacheGoodAsync(path, build, ct).ConfigureAwait(false))
             {
                 InstallerCache.Touch(path);
                 return path;
@@ -125,54 +132,54 @@ public sealed partial class UpdateService
 
         InstallerCache.EnsureSpace(build.Arch);
 
+        var expected = ExpectedHashAsync(build, ct);
+        _ = expected.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted); // awaited below
+
         for (var attempt = 1; ; attempt++)
         {
             stage.Report(InstallStage.Downloading);
-            await Downloader.DownloadAsync(build.ExeUrl, path, progress, ct).ConfigureAwait(false);
+            var actual = await Downloader
+                .DownloadAsync(build.ExeUrl, path, HashAlgorithmName.SHA512, progress, ct).ConfigureAwait(false);
 
             stage.Report(InstallStage.Verifying);
-            try
+            if (actual.Equals(await expected.ConfigureAwait(false), StringComparison.OrdinalIgnoreCase))
             {
-                await VerifyAsync(path, build, ct).ConfigureAwait(false);
+                InstallerCache.MarkVerified(path, actual);
                 return path;
             }
-            catch (InvalidDataException) when (attempt == 1)
-            {
-                // Corrupt (a resumed .part can carry bad bytes). VerifyAsync already deleted it: go again from zero.
-            }
+
+            InstallerCache.Delete(path); // a resumed .part can carry bad bytes: go again from zero, once
+            if (attempt == 2) throw new InvalidDataException("SHA512 mismatch, the download is corrupt. Not installing.");
         }
     }
 
     /// <summary>
-    /// As administrator there is no UAC prompt, and the cache is writable by any program: check a cached installer
-    /// against VideoLAN's checksum again. Offline, the local checksum has to do.
+    /// Hashes a cached installer once and compares it with the checksum saved beside it. As administrator there is
+    /// no UAC prompt and the cache is writable by any program, so VideoLAN's checksum is checked too (offline, the
+    /// saved one has to do). A file with no saved checksum is checked online instead of downloaded again.
     /// </summary>
-    private static async Task<bool> PassesElevatedCheckAsync(string path, BuildInfo build, CancellationToken ct)
+    private static async Task<bool> IsCacheGoodAsync(string path, BuildInfo build, CancellationToken ct)
     {
-        if (!Elevation.IsElevated || string.IsNullOrEmpty(build.ShaUrl)) return true;
-        try { await VerifyAsync(path, build, ct).ConfigureAwait(false); return true; }
-        catch (InvalidDataException) { return false; }
-        catch (HttpRequestException) { return true; }
-    }
+        if (await InstallerCache.HashAsync(path, ct).ConfigureAwait(false) is not { } actual) return false;
 
-    private static async Task VerifyAsync(string file, BuildInfo build, CancellationToken ct)
-    {
-        var sums = await Net.Http.GetStringAsync(build.ShaUrl, ct).ConfigureAwait(false);
-        var line = sums.Split('\n').FirstOrDefault(l => l.Contains(build.ExeName))
-                   ?? throw new InvalidOperationException("SHA512SUM has no entry for the installer.");
-        var expected = line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0].Trim();
+        var saved = await InstallerCache.SavedHashAsync(path, ct).ConfigureAwait(false);
+        if (saved is not null && !actual.Equals(saved, StringComparison.OrdinalIgnoreCase)) return false;
+        if (saved is not null && (!Elevation.IsElevated || string.IsNullOrEmpty(build.ShaUrl))) return true;
+        if (string.IsNullOrEmpty(build.ShaUrl)) return false;
 
-        await using var fs = File.OpenRead(file);
-        var actual = Convert.ToHexString(await SHA512.HashDataAsync(fs, ct).ConfigureAwait(false));
-        await fs.DisposeAsync().ConfigureAwait(false);
-
-        if (!actual.Equals(expected, StringComparison.OrdinalIgnoreCase))
+        try
         {
-            InstallerCache.Delete(file);
-            throw new InvalidDataException("SHA512 mismatch, the download is corrupt. Not installing.");
+            if (!actual.Equals(await ExpectedHashAsync(build, ct).ConfigureAwait(false), StringComparison.OrdinalIgnoreCase))
+                return false;
+            InstallerCache.MarkVerified(path, actual);
+            return true;
         }
-        InstallerCache.MarkVerified(file, actual);
+        catch (HttpRequestException) { return saved is not null; }
     }
+
+    private static async Task<string> ExpectedHashAsync(BuildInfo build, CancellationToken ct) =>
+        Net.FindChecksum(await Net.GetTextAsync(build.ShaUrl, ct).ConfigureAwait(false), build.ExeName)
+        ?? throw new InvalidOperationException("SHA512SUM has no entry for the installer.");
 
     /// <summary>NSIS silent install over the existing install. Never uninstalls, so %APPDATA%\vlc is untouched.</summary>
     public static async Task<int> InstallAsync(string installerPath)

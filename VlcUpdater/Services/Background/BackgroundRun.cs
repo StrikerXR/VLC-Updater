@@ -46,37 +46,44 @@ public static class BackgroundRun
         return result;
     }
 
-    private static async Task<BackgroundResult> CheckAsync(AppState state, bool notify, CancellationToken ct)
+    /// <summary>A background run can't install the updater (UAC with no window), but it can have it ready.</summary>
+    private static async Task<SelfUpdateInfo?> CheckSelfAsync(AppState state, CancellationToken ct)
     {
-        // 1) This updater. A background run can't install it (UAC with no window), but it can have it ready.
-        SelfUpdateInfo? self = null;
         try
         {
-            self = await SelfUpdater.CheckAsync(state.AllowPreRelease, ct).ConfigureAwait(false);
+            var self = await SelfUpdater.CheckAsync(state.AllowPreRelease, ct).ConfigureAwait(false);
             if (self is not null && state.AutoUpdateSelf && !state.IsAutoUpdatePaused())
-            {
-                try { await SelfUpdater.PrefetchAsync(self, ct).ConfigureAwait(false); }
-                catch { /* a failed pre-download only costs time later */ }
-            }
+                await SelfUpdater.PrefetchAsync(self, ct).ConfigureAwait(false);
+            return self;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch { /* GitHub unreachable or rate-limited: the VLC check still counts */ }
+        catch { return null; } // GitHub unreachable or rate-limited: the VLC check still counts
+    }
 
-        var selfLine = self is { } s ? Strings.BackgroundUpdaterOnly(s.Version) : null;
+    private static async Task<BackgroundResult> UpdaterOnlyAsync(Task<SelfUpdateInfo?> selfTask)
+    {
+        var self = await selfTask.ConfigureAwait(false);
+        return new BackgroundResult(self is not null, null, false,
+            self is null ? Strings.BackgroundNoVlc : Strings.BackgroundUpdaterOnly(self.Version));
+    }
+
+    private static async Task<BackgroundResult> CheckAsync(AppState state, bool notify, CancellationToken ct)
+    {
+        // 1) This updater, running alongside the VLC check so a short background run finishes sooner.
+        var selfTask = CheckSelfAsync(state, ct);
 
         // 2) The VLC nightly for the CPU type we manage.
         var vlc = VlcLocator.Find();
-        if (vlc is null || state.InstalledBuild is null)
-            return new BackgroundResult(self is not null, null, false, selfLine ?? Strings.BackgroundNoVlc);
+        if (vlc is null || state.InstalledBuild is null) return await UpdaterOnlyAsync(selfTask).ConfigureAwait(false);
 
         var target = ArchInfo.ParseKey(state.ArchOverride) ?? vlc.Arch ?? ArchInfo.Native;
         if (!ArchInfo.Supported.Contains(target)) target = ArchInfo.Native;
-        if (vlc.Arch is { } have && have != target)
-            return new BackgroundResult(self is not null, null, false, selfLine ?? Strings.BackgroundNoVlc);
+        if (vlc.Arch is { } have && have != target) return await UpdaterOnlyAsync(selfTask).ConfigureAwait(false);
 
         var svc = new UpdateService { Arch = target };
         var folders = await svc.ListFoldersAsync(ct).ConfigureAwait(false);
         var latest = await svc.GetLatestAsync(folders, ct).ConfigureAwait(false);
+        var self = await selfTask.ConfigureAwait(false);
 
         if (string.CompareOrdinal(state.InstalledBuild, latest.Folder) >= 0)
             return new BackgroundResult(self is not null, null, false, Strings.BackgroundUpToDate(latest.Folder));

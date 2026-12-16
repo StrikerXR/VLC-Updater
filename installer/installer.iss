@@ -2,7 +2,7 @@
 ; Single source for the version: the VERSION file (MAJOR.MINOR.PATCH). MyArch is x64 or arm64.
 ; Requires Windows 11 24H2 (build 26100) or newer. 64-bit is the normal build; ARM64 only when asked for.
 #ifndef MyAppVersion
-  #define MyAppVersion "27.0.0"
+  #define MyAppVersion "27.1"
 #endif
 #ifndef MyArch
   #define MyArch "x64"
@@ -21,7 +21,9 @@ AppPublisher=StrikerXR
 AppPublisherURL={#MyAppUrl}
 AppSupportURL={#MyAppUrl}/issues
 AppUpdatesURL={#MyAppUrl}/releases
-VersionInfoVersion={#MyAppVersion}.0
+VersionInfoVersion={#MyAppVersion}
+VersionInfoTextVersion={#MyAppVersion}
+VersionInfoProductTextVersion={#MyAppVersion}
 VersionInfoProductName={#MyAppName}
 VersionInfoDescription={#MyAppName} Setup
 

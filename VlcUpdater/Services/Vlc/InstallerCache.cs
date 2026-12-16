@@ -47,18 +47,24 @@ public static class InstallerCache
         catch { return null; }
     }
 
-    public static async Task<bool> IsValidAsync(string exe, CancellationToken ct)
+    /// <summary>The file's SHA512 as hex, or null if it can't be read.</summary>
+    public static async Task<string?> HashAsync(string exe, CancellationToken ct)
     {
         try
         {
-            if (!File.Exists(exe) || !File.Exists(Sidecar(exe))) return false;
-            var expected = (await File.ReadAllTextAsync(Sidecar(exe), ct).ConfigureAwait(false)).Trim();
             await using var fs = File.OpenRead(exe);
-            var actual = Convert.ToHexString(await SHA512.HashDataAsync(fs, ct).ConfigureAwait(false));
-            return actual.Equals(expected, StringComparison.OrdinalIgnoreCase);
+            return Convert.ToHexString(await SHA512.HashDataAsync(fs, ct).ConfigureAwait(false));
         }
         catch (OperationCanceledException) { throw; }
-        catch { return false; }
+        catch { return null; }
+    }
+
+    /// <summary>The checksum written when this file was verified, or null.</summary>
+    public static async Task<string?> SavedHashAsync(string exe, CancellationToken ct)
+    {
+        try { return (await File.ReadAllTextAsync(Sidecar(exe), ct).ConfigureAwait(false)).Trim(); }
+        catch (OperationCanceledException) { throw; }
+        catch { return null; }
     }
 
     public static void MarkVerified(string exe, string sha512Hex)

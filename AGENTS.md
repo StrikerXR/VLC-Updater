@@ -17,7 +17,7 @@ Use judgment. Everything below is a default; break one when the task clearly nee
 * **Dependencies:** versions live in `Directory.Packages.props` (central package management). When you add or touch a package, look up the real
   latest stable version instead of guessing; leave things that are already unpinned (workflow `@main` actions, pip packages) unpinned.
   Dependabot handles routine bumps. Upgrading the Windows App SDK is fine when asked or needed; Dependabot groups it with the Windows SDK build tools.
-* **Version:** the single source is `VERSION` (`MAJOR.MINOR.PATCH`, the major number follows the year: 27.x). Bump it when asked or when shipping.
+* **Version:** the single source is `VERSION` (`MAJOR.MINOR`, plus `.PATCH` only when not 0, never `.0.0`; the major number follows the year: 27.x). Bump it when asked or when shipping.
 * **CHANGELOG.md:** holds the notes of the version in `VERSION` only, in short plain English. Update it when users would notice a change.
   First line `# What's new in X.Y.Z`, then `## New`, `## Improved`, `## Fixed` (skip empty ones). It feeds the in-app "What's new" dialog
   and the top of the GitHub release, and CI checks the first line.

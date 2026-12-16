@@ -107,7 +107,7 @@ Not covered by Dependabot: the Inno Setup version (`INNO_VERSION` and `INNO_TAG`
 
 ### Versioning and releases
 
-`VERSION` holds the one version used for the app, the setup name (`VlcUpdater-Setup-27.0.0-x64.exe`), the git tag (`v27.0.0`) and the
+`VERSION` holds the one version used for the app, the setup name (`VlcUpdater-Setup-27.1-x64.exe`), the git tag (`v27.1`) and the
 GitHub Release. The major number follows the year. To ship:
 
 1. Edit `VERSION`.

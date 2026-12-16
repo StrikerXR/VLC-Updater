@@ -108,14 +108,14 @@ public static class SelfUpdater
     private static long Number(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n) ? n : 0;
 
-    /// <summary>"v3.1.0" or "v3.1.0-beta.2" -> 3.1.0</summary>
+    /// <summary>"v27.1" or "v27.1.0-beta.2" -> 27.1</summary>
     private static Version? ParseTag(JsonElement release)
     {
         var tag = release.TryGetProperty("tag_name", out var t) ? t.GetString() ?? "" : "";
         tag = tag.TrimStart('v', 'V');
         var cut = tag.IndexOfAny(new[] { '-', '+' });
         if (cut >= 0) tag = tag[..cut];
-        return Version.TryParse(tag, out var v) ? v : null;
+        return Version.TryParse(tag, out var v) ? Net.Normalize(v) : null;
     }
 
     /// <summary>An ISO-8601 timestamp from GitHub ("2026-11-30T18:02:11Z"), or null.</summary>
@@ -141,12 +141,7 @@ public static class SelfUpdater
         if (exeName is null || exeUrl is null || sumsUrl is null) return null;
 
         // No checksum, no automatic install.
-        using var sumsReq = new HttpRequestMessage(HttpMethod.Get, sumsUrl);
-        using var sumsResp = await Net.Http.SendAsync(sumsReq, ct).ConfigureAwait(false);
-        sumsResp.EnsureSuccessStatusCode();
-        var sums = await sumsResp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-        var line = sums.Split('\n').FirstOrDefault(l => l.Contains(exeName));
-        var sha = line?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim();
+        var sha = Net.FindChecksum(await Net.GetTextAsync(sumsUrl, ct).ConfigureAwait(false), exeName);
         return string.IsNullOrEmpty(sha)
             ? null
             : new SelfUpdateInfo(version, exeName, exeUrl, sha, Flag(release, "prerelease"),
@@ -184,11 +179,8 @@ public static class SelfUpdater
         }
 
         var path = Path.Combine(TempDir, info.InstallerName);
-        await Downloader.DownloadAsync(info.InstallerUrl, path, progress, ct).ConfigureAwait(false);
-
-        await using var fs = File.OpenRead(path);
-        var actual = Convert.ToHexString(await SHA256.HashDataAsync(fs, ct).ConfigureAwait(false));
-        await fs.DisposeAsync().ConfigureAwait(false);
+        var actual = await Downloader
+            .DownloadAsync(info.InstallerUrl, path, HashAlgorithmName.SHA256, progress, ct).ConfigureAwait(false);
 
         if (!actual.Equals(info.Sha256, StringComparison.OrdinalIgnoreCase))
         {

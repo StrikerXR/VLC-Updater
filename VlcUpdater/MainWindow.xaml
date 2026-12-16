@@ -46,6 +46,7 @@
             <StackPanel Spacing="12">
                 <!-- Shown when a newer updater exists (or its update failed); see Views/UpdateBanner.xaml -->
                 <v:UpdateBanner x:Name="Banner" />
+                <InfoBar x:Name="ToolBar" IsOpen="False" />
                 <v:StatusCard x:Name="Status" />
             </StackPanel>
 
@@ -61,6 +62,9 @@
                 <SelectorBarItem Text="Builds">
                     <SelectorBarItem.Icon><FontIcon Glyph="&#xE8F1;" /></SelectorBarItem.Icon>
                 </SelectorBarItem>
+                <SelectorBarItem Text="Tools">
+                    <SelectorBarItem.Icon><FontIcon Glyph="&#xE756;" /></SelectorBarItem.Icon>
+                </SelectorBarItem>
             </SelectorBar>
 
             <!-- One panel visible at a time (see Tabs_SelectionChanged). Add a tab = SelectorBarItem + panel + one case. -->
@@ -68,6 +72,7 @@
                 <v:ChangesPanel x:Name="Changes" />
                 <v:SettingsPanel x:Name="Settings" Visibility="Collapsed" />
                 <v:BuildsPanel x:Name="Builds" Visibility="Collapsed" />
+                <v:ToolsPanel x:Name="ToolsTab" Visibility="Collapsed" />
             </Grid>
 
             <v:ActionBar x:Name="Actions" Grid.Row="4" />

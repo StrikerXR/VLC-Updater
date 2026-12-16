@@ -52,6 +52,7 @@ public sealed partial class MainWindow : Window
 
         _state.CacheKeep = Math.Clamp(_state.CacheKeep, AppConfig.CacheKeepChoices.Min(), AppConfig.CacheKeepChoices.Max());
         Settings.Load(_state);
+        ToolsTab.Load(_state);
         SelfUpdater.CleanupStale();
         Builds.Refresh();
         Builds.SetHistory(_state.History);
@@ -117,6 +118,11 @@ public sealed partial class MainWindow : Window
             await RunGuardedAsync(() => InstallFolderAsync(folder));
         };
 
+        ToolsTab.YtDlpNowRequested += async (_, _) => await UpdateYtDlpAsync(manual: true);
+        ToolsTab.WingetNowRequested += async (_, _) => await CheckWingetAsync(manual: true);
+        ToolsTab.ChannelRequested += async (_, c) => await SwitchChannelAsync(c);
+        ToolsTab.SetupRequested += async (_, _) => { if (!_busy) await RunSetupAsync(); };
+
         ThemeService.ListenToSystemAccent(() =>
         {
             DispatcherQueue.TryEnqueue(() =>
@@ -151,6 +157,8 @@ public sealed partial class MainWindow : Window
             if (_started) return;
             _started = true;
             await ShowJustUpdatedAsync(); // after an update: what changed (once)
+            if (!_state.SetupDone) await RunSetupAsync();
+            var ytdlp = UpdateYtDlpAsync(); // runs beside the VLC check
             await RunGuardedAsync(CheckFlowAsync);
 
             // Opened by the notification's "Update now" button: go straight on to the install (it still asks about
@@ -158,6 +166,8 @@ public sealed partial class MainWindow : Window
             if (LaunchIntent.Current.Kind == IntentKind.Update && _pending is { } waiting && !_pendingIsSwitch)
                 await RunGuardedAsync(() => InstallBuildAsync(waiting));
             LaunchIntent.Current = LaunchIntent.None;
+            await ytdlp;
+            await CheckWingetAsync();
         };
     }
 
@@ -181,10 +191,11 @@ public sealed partial class MainWindow : Window
 
     private void Tabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        if (Changes is null || Settings is null || Builds is null) return; // fires once while the XAML loads
+        if (Changes is null || Settings is null || Builds is null || ToolsTab is null) return; // fires once while the XAML loads
         var i = sender.Items.IndexOf(sender.SelectedItem);
         Changes.Visibility = i == 0 ? Visibility.Visible : Visibility.Collapsed;
         Settings.Visibility = i == 1 ? Visibility.Visible : Visibility.Collapsed;
+        ToolsTab.Visibility = i == 3 ? Visibility.Visible : Visibility.Collapsed;
         Builds.Visibility = i == 2 ? Visibility.Visible : Visibility.Collapsed;
     }
 

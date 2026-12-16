@@ -66,6 +66,11 @@ public sealed class AppState
     /// <summary>Only acts when running as administrator: delete VLC's all-users desktop shortcut after an install.</summary>
     public bool RemoveVlcShortcut { get; set; }
 
+    public bool YtDlpAutoUpdate { get; set; } = true;
+    public bool WingetCheck { get; set; }
+    public List<string> HiddenWingetIds { get; set; } = new();
+    public bool SetupDone { get; set; }
+
     // ---- window (remembered between runs) ----
     public int? WindowX { get; set; }
     public int? WindowY { get; set; }

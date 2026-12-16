@@ -1,9 +1,13 @@
-# What's new in 27.0.0
+# What's new in 27.1
 
 ## New
-- Version numbers now follow the year, so this update is 27.0.
+- First-run setup.
+- yt-dlp updates itself when the app opens (if installed), and shows what it was updated from.
+- Optional winget upgrade prompt, off by default.
+- A Tools tab for yt-dlp and winget.
+- yt-dlp channel picker (stable, nightly, master).
+- "Always hide" for winget apps you never want to see.
 
-## Improved
-- Updated to the latest Windows App SDK (2.7) and .NET 11 for a more modern, faster-starting app.
-- Smaller setup file, and faster, safer parsing of VideoLAN's build pages.
-- The app now looks for its own updates at github.com/strikrx/VLC-Updater.
+## Better
+- Update checks and downloads were rebuilt: faster checks, installers verified as they download.
+- A server hiccup no longer makes an older nightly look like the newest.

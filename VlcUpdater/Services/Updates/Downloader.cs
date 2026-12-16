@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Buffers;
+using System.Security.Cryptography;
 
 namespace VlcUpdater.Services;
 
@@ -25,9 +27,12 @@ public static class Downloader
 {
     private static int MaxAttempts => AppConfig.MaxDownloadAttempts;
     private static TimeSpan StallTimeout => AppConfig.StallTimeout;
+    private const int BufferSize = 128 * 1024;
     private const int DiskFull = unchecked((int)0x80070070);
 
-    public static async Task DownloadAsync(string url, string destPath, IProgress<DownloadProgress> progress, CancellationToken ct)
+    /// <returns>The finished file's hash as hex, computed as the bytes arrive (no second read of the file).</returns>
+    public static async Task<string> DownloadAsync(string url, string destPath, HashAlgorithmName algorithm,
+        IProgress<DownloadProgress> progress, CancellationToken ct)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
         var part = destPath + ".part";
@@ -52,11 +57,19 @@ public static class Downloader
                 using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 stall.CancelAfter(StallTimeout);
 
-                using var resp = await Net.Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, stall.Token)
+                using var resp = await Net.Files.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, stall.Token)
                     .ConfigureAwait(false);
 
                 if (resp.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
                 {
+                    using var done = IncrementalHash.CreateHash(algorithm);
+                    if (resp.Content.Headers.ContentRange?.Length == have)
+                    {
+                        // Every byte arrived last time, the app just closed before renaming it.
+                        await HashFileAsync(part, done, ct).ConfigureAwait(false);
+                        File.Move(part, destPath, overwrite: true);
+                        return Convert.ToHexString(done.GetHashAndReset());
+                    }
                     // Our .part is already complete or doesn't match the file any more: start clean.
                     File.Delete(part);
                     throw new IOException("Server rejected the resume point; restarting the download.");
@@ -83,32 +96,42 @@ public static class Downloader
                     mode = FileMode.Create;
                 }
 
+                // A resumed download hashes what's already on disk first, then carries on with the new bytes.
+                using var hash = IncrementalHash.CreateHash(algorithm);
+                if (mode == FileMode.Append) await HashFileAsync(part, hash, ct).ConfigureAwait(false);
+                stall.CancelAfter(StallTimeout);
+
                 var received = have;
                 speed.Reset(received);
                 progress.Report(new DownloadProgress(received, total, 0));
 
                 await using (var src = await resp.Content.ReadAsStreamAsync(stall.Token).ConfigureAwait(false))
-                await using (var dst = new FileStream(part, mode, FileAccess.Write, FileShare.Read, 81920, useAsync: true))
+                await using (var dst = new FileStream(part, mode, FileAccess.Write, FileShare.Read, BufferSize, useAsync: true))
                 {
-                    var buf = new byte[81920];
-                    var lastReport = Stopwatch.StartNew();
-                    int n;
-                    while (true)
+                    var buf = ArrayPool<byte>.Shared.Rent(BufferSize);
+                    try
                     {
-                        stall.CancelAfter(StallTimeout); // got data -> push the deadline out again
-                        n = await src.ReadAsync(buf, stall.Token).ConfigureAwait(false);
-                        if (n == 0) break;
-
-                        await dst.WriteAsync(buf.AsMemory(0, n), ct).ConfigureAwait(false);
-                        received += n;
-
-                        var bps = speed.Update(received);
-                        if (lastReport.ElapsedMilliseconds >= 100)
+                        var lastReport = Stopwatch.StartNew();
+                        int n;
+                        while (true)
                         {
-                            progress.Report(new DownloadProgress(received, total, bps));
-                            lastReport.Restart();
+                            stall.CancelAfter(StallTimeout); // got data -> push the deadline out again
+                            n = await src.ReadAsync(buf, stall.Token).ConfigureAwait(false);
+                            if (n == 0) break;
+
+                            await dst.WriteAsync(buf.AsMemory(0, n), ct).ConfigureAwait(false);
+                            hash.AppendData(buf, 0, n);
+                            received += n;
+
+                            var bps = speed.Update(received);
+                            if (lastReport.ElapsedMilliseconds >= 100)
+                            {
+                                progress.Report(new DownloadProgress(received, total, bps));
+                                lastReport.Restart();
+                            }
                         }
                     }
+                    finally { ArrayPool<byte>.Shared.Return(buf); }
                 }
 
                 if (total > 0 && OnDisk() != total)
@@ -116,7 +139,7 @@ public static class Downloader
 
                 progress.Report(new DownloadProgress(received, total, speed.Current));
                 File.Move(part, destPath, overwrite: true);
-                return;
+                return Convert.ToHexString(hash.GetHashAndReset());
             }
             catch (Exception ex) when (!ct.IsCancellationRequested && IsRetryable(ex))
             {
@@ -134,6 +157,14 @@ public static class Downloader
                 }
             }
         }
+    }
+
+    private static async Task HashFileAsync(string path, IncrementalHash hash, CancellationToken ct)
+    {
+        await using var fs = File.OpenRead(path);
+        var buf = new byte[BufferSize];
+        int n;
+        while ((n = await fs.ReadAsync(buf, ct).ConfigureAwait(false)) > 0) hash.AppendData(buf, 0, n);
     }
 
     private static bool IsRetryable(Exception ex) => ex switch
