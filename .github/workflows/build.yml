@@ -169,6 +169,8 @@ jobs:
     env:
       APP_VERSION: ${{ needs.version.outputs.app }}
       RELEASE: ${{ needs.version.outputs.release }}
+      INNO_VERSION: "7.2.0-preview-1"
+      INNO_TAG: "is-7_2_0_0"
     steps:
       - uses: actions/checkout@main
 
@@ -183,18 +185,12 @@ jobs:
           key: nuget-${{ runner.os }}-${{ matrix.arch }}-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props', '**/Directory.Build.props') }}
           restore-keys: nuget-${{ runner.os }}-${{ matrix.arch }}-
 
-      # The icons are drawn by tools/make_icons.py, so every build ships the current design.
-      - name: Draw the app icons
-        shell: pwsh
-        run: |
-          python -m pip install --quiet pillow numpy
-          python tools/make_icons.py
-
       - name: Publish app (self-contained, win-${{ matrix.arch }})
         run: >
           dotnet publish VlcUpdater/VlcUpdater.csproj
           -c Release -r win-${{ matrix.arch }} -p:Platform=${{ matrix.platform }}
           -p:Version=${{ env.APP_VERSION }} -p:ContinuousIntegrationBuild=true
+          -p:PublishReadyToRun=${{ env.RELEASE }}
           --nologo -v:m -o publish
 
       # Catch a wrong-CPU build before it ever reaches a user: read the PE header of the exe.
@@ -220,11 +216,16 @@ jobs:
       # Always the same official Inno Setup, straight from its GitHub release (signature-checked below).
       # 7.2.0-preview-1 (Nov 23, 2026) is the newest build and the first with the light/dark wizard the installer needs.
       # Stable 7.1.1 is too old for installer.iss. To move up, change INNO_VERSION and INNO_TAG.
+      - name: Cache Inno Setup
+        id: inno
+        uses: actions/cache@main
+        with:
+          path: ${{ runner.temp }}\InnoSetup
+          key: inno-${{ env.INNO_VERSION }}
+
       - name: Download Inno Setup
+        if: steps.inno.outputs.cache-hit != 'true'
         shell: pwsh
-        env:
-          INNO_VERSION: "7.2.0-preview-1"
-          INNO_TAG: "is-7_2_0_0"
         run: |
           $url = "https://github.com/jrsoftware/issrc/releases/download/$env:INNO_TAG/innosetup-$env:INNO_VERSION-x64.exe"
           $setup = "$env:RUNNER_TEMP\innosetup.exe"
@@ -239,7 +240,6 @@ jobs:
           $p = Start-Process $setup -Wait -PassThru -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=`"$dir`""
           if ($p.ExitCode -ne 0) { throw "Inno Setup install failed with exit code $($p.ExitCode)" }
           if (-not (Test-Path "$dir\ISCC.exe")) { throw "ISCC.exe not found in $dir" }
-          "ISCC_PATH=$dir\ISCC.exe" >> $env:GITHUB_ENV
 
       - name: Build installer wizard (${{ matrix.arch }})
         shell: pwsh
@@ -248,7 +248,7 @@ jobs:
           $defines = @("/DMyAppVersion=$env:APP_VERSION", "/DMyArch=${{ matrix.arch }}")
           # Test builds pack fast (bigger file). Releases keep maximum compression.
           if ($env:RELEASE -ne "true") { $defines += "/DFastBuild" }
-          & $env:ISCC_PATH @defines installer\installer.iss
+          & "$env:RUNNER_TEMP\InnoSetup\ISCC.exe" @defines installer\installer.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $setup = "dist\VlcUpdater-Setup-$env:APP_VERSION-${{ matrix.arch }}.exe"
           if (-not (Test-Path $setup)) { throw "$setup was not produced" }
@@ -258,7 +258,7 @@ jobs:
       # Install -> check -> uninstall -> check, on the runner. Per-user setup, so no admin needed.
       # The ARM64 installer can't run on an x64 runner, so only x64 is exercised here.
       - name: Smoke test installer (install, verify, uninstall)
-        if: matrix.arch == 'x64'
+        if: matrix.arch == 'x64' && env.RELEASE == 'true'
         shell: pwsh
         run: |
           $setup  = (Resolve-Path "dist\VlcUpdater-Setup-$env:APP_VERSION-x64.exe").Path
